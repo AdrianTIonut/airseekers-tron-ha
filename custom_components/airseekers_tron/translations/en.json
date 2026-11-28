@@ -9,6 +9,13 @@
           "password": "Password",
           "scan_interval": "Update interval (seconds)"
         }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "Airseekers rejected the saved credentials for {email}. Enter the current password.",
+        "data": {
+          "password": "Password"
+        }
       }
     },
     "error": {
@@ -18,7 +25,8 @@
       "unknown": "Unknown error occurred"
     },
     "abort": {
-      "already_configured": "Account is already configured"
+      "already_configured": "Account is already configured",
+      "reauth_successful": "Signed in again"
     }
   },
   "options": {

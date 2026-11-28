@@ -5,9 +5,10 @@ from datetime import timedelta
 from typing import Any, Dict
 
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import AirseekersApi, AirseekersApiError
+from .api import AirseekersApi, AirseekersApiError, AirseekersAuthError
 from .const import DOMAIN, DEFAULT_SCAN_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
@@ -267,5 +268,8 @@ class AirseekersDataCoordinator(DataUpdateCoordinator):
                 "firmware_upgrade_step": upgrade_status.get("step"),
             }
 
+        except AirseekersAuthError as err:
+            # Stops polling and asks the user to sign in again
+            raise ConfigEntryAuthFailed(str(err)) from err
         except AirseekersApiError as err:
             raise UpdateFailed(f"Error communicating with API: {err}") from err

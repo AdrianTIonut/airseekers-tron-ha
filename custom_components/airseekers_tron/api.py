@@ -112,6 +112,9 @@ class AirseekersApi:
             async with session.post(
                 url, json=payload, headers={"Content-Type": "application/json"}
             ) as resp:
+                # A server outage or rate limit is not a credential problem
+                if resp.status >= 500 or resp.status == 429:
+                    raise AirseekersApiError(f"Login unavailable (HTTP {resp.status})")
                 data = await resp.json()
 
                 if data.get("code") != 0:
@@ -125,7 +128,7 @@ class AirseekersApi:
                 _LOGGER.debug("Successfully logged in to Airseekers API")
                 return True
 
-        except aiohttp.ClientError as err:
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
             raise AirseekersApiError(f"Connection error: {err}") from err
 
     async def _get(self, path: str, params: dict = None) -> dict:
@@ -147,11 +150,14 @@ class AirseekersApi:
                     ) as retry:
                         data = await retry.json()
                         if self._is_auth_error(retry.status, data):
-                            raise AirseekersAuthError(
-                                "Re-login failed, credentials may be invalid"
+                            # The login just succeeded, so the credentials are
+                            # fine (e.g. the mobile app took the session): retry
+                            # on the next update instead of asking to sign in.
+                            raise AirseekersApiError(
+                                "Request rejected right after a successful login"
                             )
                 return data
-        except aiohttp.ClientError as err:
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
             raise AirseekersApiError(f"Connection error: {err}") from err
 
     async def _post(self, path: str, payload: dict) -> dict:
@@ -173,11 +179,14 @@ class AirseekersApi:
                     ) as retry:
                         data = await retry.json()
                         if self._is_auth_error(retry.status, data):
-                            raise AirseekersAuthError(
-                                "Re-login failed, credentials may be invalid"
+                            # The login just succeeded, so the credentials are
+                            # fine (e.g. the mobile app took the session): retry
+                            # on the next update instead of asking to sign in.
+                            raise AirseekersApiError(
+                                "Request rejected right after a successful login"
                             )
                 return data
-        except aiohttp.ClientError as err:
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
             raise AirseekersApiError(f"Connection error: {err}") from err
 
     async def _put(self, path: str, payload: dict) -> dict:
@@ -199,11 +208,14 @@ class AirseekersApi:
                     ) as retry:
                         data = await retry.json()
                         if self._is_auth_error(retry.status, data):
-                            raise AirseekersAuthError(
-                                "Re-login failed, credentials may be invalid"
+                            # The login just succeeded, so the credentials are
+                            # fine (e.g. the mobile app took the session): retry
+                            # on the next update instead of asking to sign in.
+                            raise AirseekersApiError(
+                                "Request rejected right after a successful login"
                             )
                 return data
-        except aiohttp.ClientError as err:
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
             raise AirseekersApiError(f"Connection error: {err}") from err
 
     async def get_devices(self) -> List[Dict[str, Any]]:

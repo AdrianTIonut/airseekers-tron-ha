@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.11] - 2026-11-28
+
+### Removed
+- `switch.*_lock_mode` and `select.*_mowing_mode`: they did nothing, because the endpoints are not working yet. The integration removes the old entities on startup; delete them from your dashboards and automations if you used them. The `device_locked` binary sensor stays.
+
+### Fixed
+- A temporary cloud or network outage at startup is now retried by Home Assistant instead of leaving the integration failed.
+- When the password is rejected, polling stops and Home Assistant asks you to sign in again.
+- Changing the update interval in the options now takes effect (the integration reloads).
+- `start_mowing_advanced` keeps working after the integration is reloaded.
+
+---
+
 ## [1.0.10] - 2026-11-17
 
 ### Changed

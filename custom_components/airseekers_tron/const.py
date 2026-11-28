@@ -26,23 +26,6 @@ API_NRTK_SUPPORTED = "/api/web/device/nrtk-supported"
 API_VOICE_VERSION = "/api/web/voice-version/latest"
 API_TASK_LATEST = "/api/web/device/task/latest"
 
-# Mowing modes
-MOWING_MODE_AI = "ai_mowing"
-MOWING_MODE_GLOBAL = "global_mowing"
-MOWING_MODE_EDGE = "edge_mowing"
-MOWING_MODE_AREA = "area_mowing"
-MOWING_MODE_MANUAL = "manual_mode"
-MOWING_MODE_REMOTE = "remote_control_mode"
-
-MOWING_MODES = [
-    MOWING_MODE_AI,
-    MOWING_MODE_GLOBAL,
-    MOWING_MODE_EDGE,
-    MOWING_MODE_AREA,
-    MOWING_MODE_MANUAL,
-    MOWING_MODE_REMOTE,
-]
-
 # Camera positions
 CAMERA_MAIN = "main"
 CAMERA_REAR = "rear"

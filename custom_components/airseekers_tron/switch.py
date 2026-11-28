@@ -27,7 +27,6 @@ async def async_setup_entry(
     for sn, coordinator in coordinators.items():
         entities.extend([
             AirseekersNightModeSwitch(coordinator, api, sn),
-            AirseekersLockModeSwitch(coordinator, api, sn),
         ])
 
     async_add_entities(entities)
@@ -112,35 +111,4 @@ class AirseekersNightModeSwitch(AirseekersBaseSwitch):
         """Turn off night mode by clearing SetDarkMode."""
         _LOGGER.info("Disabling night mode for %s", self._sn)
         await self._api.set_config(self._sn, "SetDarkMode", "")
-        await self.coordinator.async_request_refresh()
-
-
-class AirseekersLockModeSwitch(AirseekersBaseSwitch):
-    """Switch for lock/anti-theft mode."""
-
-    def __init__(self, coordinator, api, sn: str) -> None:
-        """Initialize the switch."""
-        super().__init__(
-            coordinator, api, sn,
-            name="Lock Mode",
-            key="lock_mode",
-            icon="mdi:lock"
-        )
-
-    @property
-    def is_on(self) -> bool:
-        """Return true if lock mode is on."""
-        return self.coordinator.data.get("lock_status", 0) == 1
-
-    async def async_turn_on(self, **kwargs) -> None:
-        """Turn on lock mode."""
-        _LOGGER.info(f"Locking robot {self._sn}")
-        # Lock requires a password - this would need to be configured
-        # await self._api.lock(self._sn, "1234")
-        await self.coordinator.async_request_refresh()
-
-    async def async_turn_off(self, **kwargs) -> None:
-        """Turn off lock mode."""
-        _LOGGER.info(f"Unlocking robot {self._sn}")
-        # await self._api.unlock(self._sn, "1234")
         await self.coordinator.async_request_refresh()

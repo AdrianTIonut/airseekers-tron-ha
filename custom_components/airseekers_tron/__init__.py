@@ -8,9 +8,10 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.helpers import config_validation as cv
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv, entity_registry as er
 
-from .api import AirseekersApi
+from .api import AirseekersApi, AirseekersApiError, AirseekersAuthError
 from .const import (
     DOMAIN,
     CONF_EMAIL,
@@ -35,8 +36,18 @@ PLATFORMS = [
     Platform.LAWN_MOWER,
     Platform.NUMBER,
     Platform.SWITCH,
-    Platform.SELECT,
 ]
+
+# Controls removed in 1.0.11 because they did nothing: (platform, unique_id suffix)
+REMOVED_ENTITIES = (("switch", "lock_mode"), ("select", "mowing_mode"))
+
+
+def _scan_interval(entry: ConfigEntry) -> int:
+    """Update interval: the option if set, otherwise the value from setup."""
+    return entry.options.get(
+        CONF_SCAN_INTERVAL,
+        entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+    )
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -45,37 +56,48 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     email = entry.data[CONF_EMAIL]
     password = entry.data[CONF_PASSWORD]
-    scan_interval = entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+    scan_interval = _scan_interval(entry)
 
     # Create API client
     api = AirseekersApi(email, password)
 
+    coordinators = {}
     try:
         # Login and get devices
         await api.login()
         devices = await api.get_devices()
-    except Exception as err:
-        _LOGGER.error(f"Failed to connect to Airseekers API: {err}")
-        await api.close()
-        return False
+        if not devices:
+            raise ConfigEntryNotReady("No devices found in the Airseekers account")
 
-    if not devices:
-        _LOGGER.error("No devices found")
+        # Create coordinators for each device
+        for device in devices:
+            sn = device.get("sn")
+            coordinator = AirseekersDataCoordinator(hass, api, sn, scan_interval)
+            await coordinator.async_config_entry_first_refresh()
+            coordinators[sn] = coordinator
+    except AirseekersAuthError as err:
         await api.close()
-        return False
+        raise ConfigEntryAuthFailed(str(err)) from err
+    except AirseekersApiError as err:
+        await api.close()
+        raise ConfigEntryNotReady(f"Cannot connect to Airseekers: {err}") from err
+    except Exception:
+        await api.close()
+        raise
 
-    # Create coordinators for each device
-    coordinators = {}
-    for device in devices:
-        sn = device.get("sn")
-        coordinator = AirseekersDataCoordinator(hass, api, sn, scan_interval)
-        await coordinator.async_config_entry_first_refresh()
-        coordinators[sn] = coordinator
+    registry = er.async_get(hass)
+    for sn in coordinators:
+        for platform, key in REMOVED_ENTITIES:
+            entity_id = registry.async_get_entity_id(platform, DOMAIN, f"{sn}_{key}")
+            if entity_id:
+                registry.async_remove(entity_id)
 
     hass.data[DOMAIN][entry.entry_id] = {
         "api": api,
         "coordinators": coordinators,
+        "scan_interval": scan_interval,
     }
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
@@ -119,7 +141,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         """
         sn_target = call.data.get("sn")
 
-        for sn, coord in coordinators.items():
+        loaded = [
+            item
+            for data in hass.data.get(DOMAIN, {}).values()
+            for item in data["coordinators"].items()
+        ]
+        for sn, coord in loaded:
             if sn_target and sn != sn_target:
                 continue
 
@@ -271,7 +298,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 len(new_units), mowing_count, cut_height, cut_direction_deg,
                 cut_speed_lbl, strategy_lbl, turning_lbl, has_overrides,
             )
-            ok = await api.start_task(
+            ok = await coord.api.start_task(
                 sn,
                 task_id=task_id,
                 map_id=map_id,
@@ -296,6 +323,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload the entry when the update interval changes."""
+    data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+    if data and data["scan_interval"] != _scan_interval(entry):
+        await hass.config_entries.async_reload(entry.entry_id)
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
@@ -303,5 +337,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if unload_ok:
         data = hass.data[DOMAIN].pop(entry.entry_id)
         await data["api"].close()
+        if not hass.data[DOMAIN]:
+            hass.services.async_remove(DOMAIN, "start_mowing_advanced")
 
     return unload_ok

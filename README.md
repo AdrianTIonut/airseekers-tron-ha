@@ -186,7 +186,6 @@ New entities from `full_status` data that was already being polled:
 
 ### ⚙️ Adjustable Settings
 - 🌙 **Night Mode** on/off
-- 🔒 **Device Lock** on/off (anti-theft)
 
 ### 🔋 Battery & Task Live (from full-status endpoint)
 - Battery level (%) and battery temperature (°C)
@@ -333,12 +332,6 @@ Many entities are **disabled by default** to reduce dashboard clutter. Enable th
 | Entity | Description |
 |---|---|
 | `switch.*_night_mode` | Enable/disable night mode |
-| `switch.*_lock_mode` | Anti-theft lock |
-
-### Selects
-| Entity | Description |
-|---|---|
-| `select.*_mowing_mode` | Select mowing mode |
 
 </details>
 
@@ -429,7 +422,7 @@ entities:
 
 ### Authentication failed
 - Verify email/password — same as Airseekers mobile app
-- If you recently changed password, update in integration settings
+- If you changed your password, Home Assistant asks you to sign in again (Settings → Devices & services)
 
 ### Robot shows offline
 - Check robot is powered on and has network (WiFi/4G)
